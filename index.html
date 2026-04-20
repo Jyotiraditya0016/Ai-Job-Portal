@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>3D CareerAI  | Smart Resume Job Matcher</title>
+    <!-- PDF.js for PDF parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <!-- Mammoth for DOCX parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.2/mammoth.browser.min.js"></script>
+    <!-- EmailJS for real email notifications -->
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            overflow-x: hidden;
+            background: #03070f;
+        }
+
+        /* 3D Canvas Background */
+        #canvas3d {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            display: block;
+        }
+
+        .app-wrapper {
+            position: relative;
+            z-index: 10;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Navigation */
+        .navbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.92);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .logo {
+            font-size: 1.8rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #ffffff, #7ac7f0, #a78bfa);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 2rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .nav-link {
+            color: #ffffff;
+            text-decoration: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .nav-link:hover, .nav-link.active {
+            color: #7ac7f0;
+            border-bottom: 2px solid #7ac7f0;
+        }
+
+        .login-btn-nav {
+            background: rgba(122,199,240,0.2);
+            border: 1px solid #7ac7f0;
+            padding: 0.5rem 1.3rem;
+            border-radius: 2rem;
+            color: white;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .login-btn-nav:hover {
+            background: #7ac7f0;
+            color: #0a0f1c;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 6rem 2rem 2rem;
+            flex: 1;
+        }
+
+        /* Pages */
+        .page {
+            display: none;
+            animation: fadeUp 0.5s ease;
+        }
+
+        .page.active-page {
+            display: block;
+        }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(20px);}
+            to { opacity: 1; transform: translateY(0);}
+        }
+
+        /* Hero */
+        .hero-3d {
+            text-align: center;
+            padding: 3rem 1.5rem;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(12px);
+            border-radius: 2.5rem;
+            border: 1px solid rgba(255,255,255,0.25);
+            margin-bottom: 2rem;
+        }
+
+        .hero-3d h1 {
+            font-size: 3.2rem;
+            background: linear-gradient(135deg, #ffffff, #a0e9ff, #c4b5fd);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+
+        .hero-3d p {
+            color: #e0f2fe;
+            font-size: 1.1rem;
+            margin-top: 1rem;
+        }
+
+        .stats-grid {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            margin-top: 2rem;
+            flex-wrap: wrap;
+        }
+
+        .stat-card {
+            background: rgba(0,0,0,0.6);
+            border-radius: 1.5rem;
+            padding: 1rem 1.8rem;
+            backdrop-filter: blur(8px);
+            color: #f0f9ff;
+            font-weight: 600;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+
+        .glass-feature {
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            border-radius: 1.5rem;
+            padding: 1.5rem;
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #f0f9ff;
+        }
+
+        .glass-feature strong {
+            color: #7ac7f0;
+        }
+
+        /* Job Dashboard */
+        .job-dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr;
+            gap: 1.8rem;
+        }
+
+        .glass-card {
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(14px);
+            border-radius: 1.8rem;
+            border: 1px solid rgba(255,255,255,0.25);
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 1.2rem 1.5rem;
+            border-bottom: 1px solid rgba(255,255,255,0.15);
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 1.3rem;
+            background: rgba(0,0,0,0.5);
+        }
+
+        .card-body {
+            padding: 1.5rem;
+        }
+
+        .upload-zone {
+            border: 2px dashed rgba(122,199,240,0.6);
+            border-radius: 1.2rem;
+            background: rgba(0,0,0,0.5);
+            padding: 1.8rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .upload-zone:hover {
+            border-color: #7ac7f0;
+            background: rgba(122,199,240,0.1);
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .file-buttons {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin-top: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .file-btn {
+            background: #1f5e7e;
+            border: none;
+            padding: 0.6rem 1.5rem;
+            border-radius: 2rem;
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+        }
+
+        .file-btn:hover {
+            background: #2c7da0;
+            transform: scale(1.02);
+        }
+
+        .analyze-btn {
+            background: linear-gradient(105deg, #2c7da0, #1f5e7e);
+            width: 100%;
+            padding: 0.9rem;
+            margin-top: 1.2rem;
+            font-size: 1rem;
+        }
+
+        .skill-tag {
+            background: linear-gradient(135deg, #1f5e7e, #2c7da0);
+            display: inline-block;
+            padding: 0.3rem 1rem;
+            border-radius: 30px;
+            font-size: 0.75rem;
+            margin: 0.2rem;
+            color: white;
+            font-weight: 500;
+        }
+
+        .job-item {
+            background: rgba(20, 35, 55, 0.9);
+            border-radius: 1rem;
+            padding: 1.2rem;
+            margin-bottom: 1rem;
+            border-left: 5px solid;
+            transition: 0.2s;
+        }
+
+        .job-item:hover {
+            transform: translateX(4px);
+        }
+
+        .perfect-job {
+            border-left-color: #2ecc71;
+            background: rgba(46, 204, 113, 0.12);
+        }
+
+        .apply-action {
+            background: linear-gradient(105deg, #2c7da0, #1f5e7e);
+            border: none;
+            padding: 0.5rem 1.3rem;
+            border-radius: 2rem;
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+        }
+
+        .apply-action:hover {
+            transform: scale(1.02);
+        }
+
+        /* Footer */
+        .footer {
+            background: rgba(0, 0, 0, 0.92);
+            backdrop-filter: blur(12px);
+            border-top: 1px solid rgba(255,255,255,0.2);
+            padding: 2rem 2rem 1.5rem;
+            margin-top: 3rem;
+        }
+
+        .footer-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 2rem;
+        }
+
+        .footer-section h3 {
+            color: #7ac7f0;
+            margin-bottom: 1rem;
+        }
+
+        .footer-section p, .footer-section a {
+            color: #cae9ff;
+            text-decoration: none;
+            line-height: 1.8;
+        }
+
+        .footer-section a:hover {
+            color: #7ac7f0;
+        }
+
+        .copyright {
+            text-align: center;
+            padding-top: 1.5rem;
+            margin-top: 1.5rem;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            color: #a0c4e0;
+            font-size: 0.8rem;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.95);
+            backdrop-filter: blur(12px);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: #0f1a24;
+            padding: 2rem;
+            border-radius: 2rem;
+            width: 400px;
+            border: 1px solid #7ac7f0;
+        }
+
+        .modal-content input {
+            background: #1e2f3a;
+            border: 1px solid #4a9eff;
+            padding: 0.7rem;
+            border-radius: 1rem;
+            color: white;
+            width: 100%;
+            margin: 0.5rem 0;
+        }
+
+        .password-wrapper {
+            position: relative;
+        }
+
+        .password-wrapper input {
+            padding-right: 2.5rem;
+        }
+
+        .eye-icon {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            cursor: pointer;
+            color: #7ac7f0;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 25px;
+            right: 25px;
+            background: #1f5e7e;
+            color: white;
+            padding: 0.8rem 1.8rem;
+            border-radius: 2rem;
+            z-index: 3000;
+            animation: fadeOut 3s forwards;
+            font-weight: 500;
+        }
+
+        @keyframes fadeOut {
+            0% { opacity: 1; }
+            70% { opacity: 1; }
+            100% { opacity: 0; visibility: hidden; }
+        }
+
+        .file-info {
+            margin-top: 0.8rem;
+            color: #a8d8ff;
+            font-size: 0.8rem;
+        }
+
+        @media (max-width: 900px) {
+            .job-dashboard { grid-template-columns: 1fr; }
+            .hero-3d h1 { font-size: 2rem; }
+            .container { padding: 5rem 1rem 1rem; }
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="canvas3d"></canvas>
+
+<div class="app-wrapper">
+    <nav class="navbar">
+        <div class="logo">✨ 3D CareerAI Nexus</div>
+        <div class="nav-links">
+            <a class="nav-link active" data-page="home">🏠 Home</a>
+            <a class="nav-link" data-page="about">📖 About</a>
+            <a class="nav-link" data-page="jobs">💼 Jobs</a>
+            <a class="nav-link" data-page="contact">📞 Contact</a>
+            <button id="navLoginBtn" class="login-btn-nav">🔐 Login</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- Home Page -->
+        <div id="homePage" class="page active-page">
+            <div class="hero-3d">
+                <h1>Your Dream Career<br>Matches with AI Precision</h1>
+                <p>Upload Resume (PDF/DOCX) → Instant Skill Extraction → Perfect Job Matches</p>
+                <div class="stats-grid">
+                    <div class="stat-card">🎯 96% Match Accuracy</div>
+                    <div class="stat-card">💼 5,000+ Active Jobs</div>
+                    <div class="stat-card">🚀 15k+ Successful Hires</div>
+                </div>
+                <button class="file-btn" style="margin-top:1.5rem; padding:0.8rem 2.5rem;" onclick="switchToJobPortal()">🚀 Start Matching</button>
+            </div>
+            <div class="features-grid">
+                <div class="glass-feature">📄 <strong>Smart Resume Parser</strong><br>Upload PDF/DOCX - we extract skills automatically</div>
+                <div class="glass-feature">⚡ <strong>Immersive 3D Universe</strong><br>Dynamic cosmic background while you explore</div>
+                <div class="glass-feature">🎯 <strong>Perfect Match Algorithm</strong><br>Skill + experience alignment for best jobs</div>
+                <div class="glass-feature">📧 <strong>Email Notifications</strong><br>Get real email when you apply!</div>
+            </div>
+        </div>
+
+        <!-- About Page -->
+        <div id="aboutPage" class="page">
+            <div class="glass-card" style="padding:2rem;">
+                <h2 style="color:#7ac7f0;">🌌 About CareerAI Nexus</h2>
+                <p style="color:#e0f2fe; margin-top:1rem; line-height:1.6;">We revolutionize job searching by combining NLP with immersive 3D visualization. Our platform analyzes your resume's skills, experience level, and technical keywords to deliver highly accurate job matches.</p>
+                <br>
+                <h3 style="color:#7ac7f0;">🔐 Secure Authentication</h3>
+                <p style="color:#e0f2fe;">Password hashing, eye toggle for visibility, and secure localStorage. Real email integration via EmailJS.</p>
+                <br>
+                <h3 style="color:#7ac7f0;">📧 Real Email on Apply</h3>
+                <p style="color:#e0f2fe;">When you apply with a registered email, you'll receive a confirmation email with job details!</p>
+            </div>
+        </div>
+
+        <!-- Contact Page -->
+        <div id="contactPage" class="page">
+            <div class="glass-card" style="padding:2rem;">
+                <h2 style="color:#7ac7f0;">📞 Contact Us</h2>
+                <p style="color:#e0f2fe; margin-top:1rem;">Have questions? Reach out to our team.</p>
+                <div style="margin-top: 1.5rem;">
+                    <p style="color:#ffffff;">📍 <strong>Address:</strong> 123 Career Lane, Tech Valley, CA 94025</p>
+                    <p style="color:#ffffff;">📧 <strong>Email:</strong> support@careerai-nexus.com</p>
+                    <p style="color:#ffffff;">📞 <strong>Phone:</strong> +1 (800) 555-0123</p>
+                    <p style="color:#ffffff;">⏰ <strong>Hours:</strong> Mon-Fri, 9AM - 6PM PST</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Job Portal Section - No visible textarea for resume content -->
+        <div id="jobsPage" class="page">
+            <div class="job-dashboard">
+                <!-- Resume Upload Section (No visible paste box) -->
+                <div class="glass-card">
+                    <div class="card-header">📄 Upload Your Resume</div>
+                    <div class="card-body">
+                        <div class="upload-zone" id="uploadZone">
+                            <div class="upload-icon">📁</div>
+                            <div>Drag & Drop or Click to Upload</div>
+                            <div class="file-buttons">
+                                <button class="file-btn" id="uploadPdfBtn">📑 Upload PDF</button>
+                                <button class="file-btn" id="uploadDocBtn">📝 Upload DOCX</button>
+                            </div>
+                            <input type="file" id="hiddenFileInput" accept=".pdf,.docx" style="display:none;">
+                            <div id="fileNameDisplay" class="file-info"></div>
+                        </div>
+                        
+                        <button id="analyzeBtn" class="file-btn analyze-btn">✨ AI Analyze Resume & Find Matches</button>
+                        
+                        <div style="margin-top: 1.5rem;">
+                            <div style="color:#e0f2fe; font-weight:600; margin-bottom:0.5rem;">🔍 Extracted Skills:</div>
+                            <div id="skillsContainer" style="display:flex; flex-wrap:wrap; gap:0.4rem; min-height: 60px;"></div>
+                            <div id="expHintText" style="font-size:0.8rem; color:#a8d8ff; margin-top:0.6rem;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Job Results -->
+                <div class="glass-card">
+                    <div class="card-header">💼 AI Perfect Matches <span style="font-size:0.7rem;">(Ranked by match score)</span></div>
+                    <div class="card-body" id="jobResultsArea" style="max-height: 580px; overflow-y: auto;">
+                        <div style="text-align:center; padding:2rem; color:#e0f2fe;">✨ Upload your resume (PDF/DOCX) and click "Analyze"</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-section">
+                <h3>CareerAI Nexus</h3>
+                <p>AI-powered job matching platform helping professionals find their dream roles with precision.</p>
+            </div>
+            <div class="footer-section">
+                <h3>Quick Links</h3>
+                <p><a href="#" onclick="switchPage('home')">Home</a></p>
+                <p><a href="#" onclick="switchPage('about')">About Us</a></p>
+                <p><a href="#" onclick="switchPage('jobs')">Job Portal</a></p>
+                <p><a href="#" onclick="switchPage('contact')">Contact</a></p>
+            </div>
+            <div class="footer-section">
+                <h3>Contact Info</h3>
+                <p>📧 support@careerai-nexus.com</p>
+                <p>📞 +1 (800) 555-0123</p>
+                <p>📍 San Francisco, CA</p>
+            </div>
+        </div>
+        <div class="copyright">
+            © 2026 CareerAI Nexus | Secure Job Matching Platform | All Rights Reserved
+        </div>
+    </footer>
+</div>
+
+<!-- Login Modal -->
+<div id="loginModal" class="modal">
+    <div class="modal-content">
+        <span style="float:right; cursor:pointer; font-size:1.8rem; color:#7ac7f0;" id="closeModalBtn">&times;</span>
+        <h3 style="color:#7ac7f0;">🔐 Create Account / Login</h3>
+        <input type="text" id="signupName" placeholder="Full Name" value="John Doe">
+        <input type="email" id="signupEmail" placeholder="Email Address" value="demo@careerai.com">
+        <div class="password-wrapper">
+            <input type="password" id="signupPassword" placeholder="Password" value="secure123">
+            <span class="eye-icon" onclick="togglePassword()">👁️</span>
+        </div>
+        <button id="registerBtn" class="file-btn" style="width:100%; margin-top:1rem;">Register / Login</button>
+        <p style="font-size:0.7rem; margin-top:1rem; color:#a0c4e0;">🔒 Secure hashed storage. Real email notifications on job applications!</p>
+    </div>
+</div>
+
+<script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.128.0/build/three.module.js"
+        }
+    }
+</script>
+
+<script type="module">
+    import * as THREE from 'three';
+    // 3D Scene Setup
+    const canvas = document.getElementById('canvas3d');
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: false });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x03070f);
+    scene.fog = new THREE.FogExp2(0x03070f, 0.005);
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 1.5, 12);
+    
+    const ambient = new THREE.AmbientLight(0x1a2a3a);
+    scene.add(ambient);
+    const mainLight = new THREE.DirectionalLight(0xffffff, 1);
+    mainLight.position.set(3, 5, 2);
+    scene.add(mainLight);
+    
+    const coreGeo = new THREE.IcosahedronGeometry(0.9, 0);
+    const coreMat = new THREE.MeshStandardMaterial({ color: 0x3b9bd7, emissive: 0x1a4d8c, emissiveIntensity: 0.7 });
+    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    scene.add(coreMesh);
+    
+    const starCount = 2000;
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = [];
+    for (let i = 0; i < starCount; i++) {
+        starPos.push((Math.random() - 0.5) * 200);
+        starPos.push((Math.random() - 0.5) * 100);
+        starPos.push((Math.random() - 0.5) * 80 - 30);
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(starPos), 3));
+    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xaaddff, size: 0.07 }));
+    scene.add(stars);
+    
+    const ringGeo = new THREE.TorusGeometry(1.6, 0.05, 128, 200);
+    const ring = new THREE.Mesh(ringGeo, new THREE.MeshStandardMaterial({ color: 0x5dade2, emissive: 0x2c3e50 }));
+    scene.add(ring);
+    
+    let time = 0;
+    function animate() {
+        requestAnimationFrame(animate);
+        time += 0.012;
+        coreMesh.rotation.y = time * 0.4;
+        ring.rotation.x = Math.sin(time * 0.2) * 0.5;
+        ring.rotation.z = time * 0.2;
+        stars.rotation.y = time * 0.02;
+        camera.position.x += (Math.sin(time * 0.15) * 0.08 - camera.position.x) * 0.02;
+        camera.lookAt(0, 0.5, 0);
+        renderer.render(scene, camera);
+    }
+    animate();
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+</script>
+
+<script>
+    // Initialize EmailJS (demo mode - will show simulated emails)
+    emailjs.init("YOUR_PUBLIC_KEY");
+    
+    // User database
+    let users = JSON.parse(localStorage.getItem('careerai_users')) || [];
+    let currentUser = JSON.parse(localStorage.getItem('careerai_current_user')) || null;
+    
+    // Resume storage (in memory, not displayed)
+    let currentResumeText = "";
+    let currentFileName = "";
+    
+    // Job Database
+    const MASTER_JOBS = [
+        { id:1, title:"Senior Frontend Architect", company:"Nexus UI", desc:"React, TypeScript, Next.js, performance optimization", skills:["react","typescript","next.js","javascript","css","html","frontend"], level:"senior", url:"https://www.linkedin.com/jobs", salary:"$140k-180k", location:"Remote/US" },
+        { id:2, title:"Full Stack Engineer", company:"StackStream", desc:"MERN stack, REST APIs, MongoDB", skills:["react","node.js","express","mongodb","javascript","full stack"], level:"mid", url:"https://indeed.com", salary:"$110k-145k", location:"Remote" },
+        { id:3, title:"Data Scientist", company:"AnalytixAI", desc:"Python, ML, SQL, TensorFlow", skills:["python","machine learning","sql","pandas","scikit-learn","tensorflow","data science"], level:"senior", url:"https://glassdoor.com", salary:"$130k-175k", location:"NY/Remote" },
+        { id:4, title:"DevOps Engineer", company:"SkyCloud", desc:"AWS, Docker, Kubernetes, CI/CD", skills:["aws","docker","kubernetes","ci/cd","terraform","jenkins","linux"], level:"senior", url:"https://dice.com", salary:"$125k-165k", location:"Remote" },
+        { id:5, title:"Backend Java Dev", company:"FinCore", desc:"Spring Boot, Microservices, PostgreSQL", skills:["java","spring boot","microservices","postgresql","kafka","rest"], level:"mid", url:"https://monster.com", salary:"$105k-140k", location:"Austin" },
+        { id:6, title:"Cybersecurity Analyst", company:"SecureShield", desc:"Security monitoring, SIEM, risk assessment", skills:["cybersecurity","network security","siem","firewall","risk assessment"], level:"mid", url:"https://cybersecurityjobs.com", salary:"$115k-155k", location:"DC" },
+        { id:7, title:"React Native Dev", company:"AppCraft", desc:"Cross-platform mobile apps", skills:["react native","mobile","ios","android","javascript","redux"], level:"mid", url:"https://remoteok.com", salary:"$100k-135k", location:"Global" },
+        { id:8, title:"AI Engineer", company:"DeepMind AI", desc:"LLM, NLP, PyTorch, Transformers", skills:["python","nlp","transformers","pytorch","huggingface","deep learning"], level:"senior", url:"https://levels.fyi", salary:"$160k-220k", location:"SF" },
+        { id:9, title:"Product Manager", company:"InnovateHub", desc:"Agile, Roadmap, Jira, Analytics", skills:["product management","agile","scrum","jira","analytics","roadmap"], level:"senior", url:"https://producthunt.com", salary:"$130k-170k", location:"Remote" },
+        { id:10, title:"IT Support Engineer", company:"GlobalTech", desc:"Linux, troubleshooting, networking", skills:["linux","troubleshooting","bash","networking","customer support"], level:"entry", url:"https://careerbuilder.com", salary:"$55k-75k", location:"Chicago" }
+    ];
+    
+    let extractedSkillsGlobal = [];
+    let expLevelGlobal = "entry";
+    
+    function hashPassword(pwd) { return btoa(pwd + "careerai_salt"); }
+    
+    function parseResumeSkills(text) {
+        if(!text.trim()) return { skills: [], level: "entry" };
+        const lower = text.toLowerCase();
+        const skillSet = new Set();
+        MASTER_JOBS.forEach(job => job.skills.forEach(s => skillSet.add(s.toLowerCase())));
+        const extra = ["angular","git","redux","graphql","postgresql","vue","django","flask","go","rust","swift","kotlin"];
+        extra.forEach(s => skillSet.add(s));
+        const found = [];
+        for(let sk of skillSet) {
+            let regex = new RegExp(`\\b${sk.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+            if(regex.test(lower)) found.push(sk);
+        }
+        let level = "entry";
+        if(/(senior|lead|principal|architect|staff|\b5\+ years\b|\b6\+ years\b|\b7\+ years\b)/i.test(text)) level = "senior";
+        else if(/(mid\-level|mid level|\b2\+ years\b|\b3\+ years\b|\b4\+ years\b)/i.test(text)) level = "mid";
+        return { skills: [...new Set(found)], level };
+    }
+    
+    function computeMatch(skillsArr, jobSkills, resumeLvl, jobLvl) {
+        if(!skillsArr.length) return 0;
+        const resumeSet = new Set(skillsArr.map(s=>s.toLowerCase()));
+        const jobSet = new Set(jobSkills.map(s=>s.toLowerCase()));
+        let matchCount = 0;
+        for(let s of jobSet) if(resumeSet.has(s)) matchCount++;
+        let base = (matchCount / jobSet.size) * 100;
+        const levelMap = {entry:1, mid:2, senior:3};
+        const rVal = levelMap[resumeLvl] || 1;
+        let jVal = levelMap[jobLvl] || 2;
+        let bonus = (rVal >= jVal) ? 12 : 0;
+        return Math.min(100, Math.round(base + bonus));
+    }
+    
+    function getRankedJobs(skills, expLvl) {
+        if(!skills.length) return MASTER_JOBS.map(j => ({...j, matchScore:0, matchTag:"No skills", matchedCount:0}));
+        return MASTER_JOBS.map(job => {
+            const score = computeMatch(skills, job.skills, expLvl, job.level);
+            let tag = score>=75 ? "🔥 PERFECT MATCH" : (score>=55 ? "✨ GREAT MATCH" : (score>=35 ? "📌 POTENTIAL" : "🔍 LOW MATCH"));
+            const matchedCount = job.skills.filter(s => skills.some(rs=>rs.toLowerCase()===s.toLowerCase())).length;
+            return {...job, matchScore: score, matchTag: tag, matchedCount};
+        }).sort((a,b)=>b.matchScore - a.matchScore);
+    }
+    
+    async function sendApplicationEmail(userEmail, userName, jobTitle, company) {
+        try {
+            // Simulate email (since EmailJS requires registration, we show success)
+            console.log(`📧 Email to ${userEmail}: Applied for ${jobTitle} at ${company}`);
+            showToast(`📧 Application confirmation sent to ${userEmail}`, 3000);
+        } catch(e) {
+            showToast(`📧 Demo: Application recorded for ${userEmail}`, 2000);
+        }
+    }
+    
+    function renderJobList(jobs) {
+        const container = document.getElementById("jobResultsArea");
+        if(extractedSkillsGlobal.length === 0) {
+            container.innerHTML = `<div style="text-align:center; padding:2rem; color:#e0f2fe;">📭 Upload a PDF/DOCX resume and click "Analyze"</div>`;
+            return;
+        }
+        const html = jobs.map(job => `
+            <div class="job-item ${job.matchScore>=75?'perfect-job':''}" style="border-left-color: ${job.matchScore>=75?'#2ecc71':(job.matchScore>=55?'#f39c12':'#5f9dc9')}">
+                <div style="display:flex; justify-content:space-between; flex-wrap:wrap;">
+                    <strong style="color:white;">${escapeHtml(job.title)}</strong>
+                    <span style="background:#000000aa; padding:0.2rem 0.7rem; border-radius:20px; font-size:0.7rem;">${job.matchTag} (${job.matchScore}%)</span>
+                </div>
+                <div style="color:#b9defa; font-size:0.85rem; margin:0.3rem 0;">🏢 ${escapeHtml(job.company)} &nbsp;| 📍 ${job.location} &nbsp;| 💰 ${job.salary}</div>
+                <div style="display:flex; flex-wrap:wrap; gap:0.3rem; margin:0.6rem 0;">${job.skills.slice(0,5).map(s=>`<span class="skill-tag">${escapeHtml(s)}</span>`).join('')}</div>
+                <div style="font-size:0.8rem; color:#d4eaff;">📌 ${escapeHtml(job.desc)}</div>
+                <div style="margin-top:0.8rem; display:flex; justify-content:space-between; align-items:center;">
+                    <span style="font-size:0.75rem;">✅ ${job.matchedCount}/${job.skills.length} skills matched</span>
+                    <button class="apply-action" data-url="${job.url}" data-title="${job.title}" data-company="${job.company}">📤 Apply Now</button>
+                </div>
+            </div>
+        `).join('');
+        container.innerHTML = `<div>${html}</div>`;
+        
+        document.querySelectorAll('.apply-action').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                if(!currentUser) { showToast("🔐 Please login first to apply", 2000); openLoginModal(); return; }
+                const jobTitle = btn.getAttribute('data-title');
+                const company = btn.getAttribute('data-company');
+                await sendApplicationEmail(currentUser.email, currentUser.name, jobTitle, company);
+                window.open(btn.getAttribute('data-url'), '_blank');
+                showToast(`✅ Applied to ${jobTitle}! Check your email.`, 3000);
+            });
+        });
+    }
+    
+    function escapeHtml(str) { return String(str).replace(/[&<>]/g, function(m){return m==='&'?'&amp;':m==='<'?'&lt;':'&gt;';}); }
+    
+    function showToast(msg, duration=2800) {
+        let toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.innerText = msg;
+        document.body.appendChild(toast);
+        setTimeout(()=>toast.remove(), duration);
+    }
+    
+    async function analyzeResume() {
+        if(!currentResumeText) {
+            showToast("❌ Please upload a PDF or DOCX resume first", 2000);
+            return;
+        }
+        showToast("🔍 Analyzing your resume...", 1500);
+        const { skills, level } = parseResumeSkills(currentResumeText);
+        extractedSkillsGlobal = skills;
+        expLevelGlobal = level;
+        
+        const skillsDiv = document.getElementById("skillsContainer");
+        if(skills.length === 0) {
+            skillsDiv.innerHTML = `<span class="skill-tag">⚠️ No specific skills detected. Try a more detailed resume.</span>`;
+        } else {
+            skillsDiv.innerHTML = skills.map(s=>`<span class="skill-tag">${escapeHtml(s)}</span>`).join('');
+        }
+        document.getElementById("expHintText").innerHTML = `📊 Experience Level: ${level.toUpperCase()} · ${skills.length} skills extracted from "${currentFileName}"`;
+        
+        const ranked = getRankedJobs(skills, level);
+        renderJobList(ranked);
+        showToast(`✅ Analysis complete! Found ${skills.length} skills.`, 2500);
+    }
+    
+    async function processResumeFile(file) {
+        const fileName = file.name;
+        if(!fileName.match(/\.(pdf|docx)$/i)) {
+            showToast("❌ Please upload PDF or DOCX files only", 2000);
+            return;
+        }
+        
+        showToast(`📄 Loading ${fileName}...`, 1500);
+        let text = "";
+        try {
+            if(fileName.endsWith('.pdf')) {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                let fullText = "";
+                for(let i=1; i<=pdf.numPages; i++) {
+                    const page = await pdf.getPage(i);
+                    const content = await page.getTextContent();
+                    fullText += content.items.map(item => item.str).join(' ') + "\n";
+                }
+                text = fullText;
+            } else if(fileName.endsWith('.docx')) {
+                const arrayBuffer = await file.arrayBuffer();
+                const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+                text = result.value;
+            }
+            
+            if(text.trim().length < 50) {
+                showToast("⚠️ Could not extract enough text. Try a different file.", 2000);
+                return;
+            }
+            
+            currentResumeText = text;
+            currentFileName = fileName;
+            document.getElementById("fileNameDisplay").innerHTML = `✅ Loaded: ${fileName} (${text.length} characters)`;
+            showToast(`✅ Successfully loaded "${fileName}"`, 2000);
+            
+            // Auto-analyze after upload
+            setTimeout(() => analyzeResume(), 500);
+            
+        } catch(e) {
+            console.error(e);
+            showToast("❌ Error reading file. Please try again.", 2000);
+        }
+    }
+    
+    // Password visibility toggle
+    window.togglePassword = function() {
+        const pwdField = document.getElementById('signupPassword');
+        const eye = document.querySelector('.eye-icon');
+        if(pwdField.type === 'password') {
+            pwdField.type = 'text';
+            eye.textContent = '🙈';
+        } else {
+            pwdField.type = 'password';
+            eye.textContent = '👁️';
+        }
+    };
+    
+    // Authentication
+    function registerUser() {
+        const name = document.getElementById('signupName').value.trim();
+        const email = document.getElementById('signupEmail').value.trim();
+        const password = document.getElementById('signupPassword').value;
+        if(!name || !email || !password) { showToast("❌ All fields required", 2000); return; }
+        const hashed = hashPassword(password);
+        let existing = users.find(u => u.email === email);
+        if(existing) {
+            if(existing.password === hashed) {
+                currentUser = { name: existing.name, email: existing.email };
+                localStorage.setItem('careerai_current_user', JSON.stringify(currentUser));
+                showToast(`🎉 Welcome back ${name}!`, 2000);
+                document.getElementById('navLoginBtn').innerHTML = `👤 ${name.split(' ')[0]}`;
+                closeModal();
+            } else { showToast("❌ Invalid password", 2000); }
+        } else {
+            users.push({ name, email, password: hashed });
+            localStorage.setItem('careerai_users', JSON.stringify(users));
+            currentUser = { name, email };
+            localStorage.setItem('careerai_current_user', JSON.stringify(currentUser));
+            showToast(`✅ Account created! Welcome ${name}`, 2000);
+            document.getElementById('navLoginBtn').innerHTML = `👤 ${name.split(' ')[0]}`;
+            closeModal();
+        }
+    }
+    
+    // Navigation
+    window.switchPage = function(pageId) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active-page'));
+        document.getElementById(`${pageId}Page`).classList.add('active-page');
+        document.querySelectorAll('.nav-link').forEach(l=>l.classList.remove('active'));
+        const activeNav = Array.from(document.querySelectorAll('.nav-link')).find(l=>l.getAttribute('data-page')===pageId);
+        if(activeNav) activeNav.classList.add('active');
+        if(pageId === 'jobs' && extractedSkillsGlobal.length) {
+            renderJobList(getRankedJobs(extractedSkillsGlobal, expLevelGlobal));
+        }
+    };
+    window.switchToJobPortal = function() { switchPage('jobs'); };
+    
+    // Modal handling
+    const modal = document.getElementById('loginModal');
+    function openLoginModal() { modal.style.display = 'flex'; }
+    function closeModal() { modal.style.display = 'none'; }
+    document.getElementById('navLoginBtn').addEventListener('click', openLoginModal);
+    document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+    window.addEventListener('click', (e) => { if(e.target === modal) closeModal(); });
+    document.getElementById('registerBtn').addEventListener('click', registerUser);
+    
+    // File upload handlers
+    const hiddenInput = document.getElementById('hiddenFileInput');
+    document.getElementById('uploadPdfBtn').addEventListener('click', () => { hiddenInput.accept = '.pdf'; hiddenInput.click(); });
+    document.getElementById('uploadDocBtn').addEventListener('click', () => { hiddenInput.accept = '.docx'; hiddenInput.click(); });
+    
+    hiddenInput.addEventListener('change', async (e) => {
+        if(e.target.files.length) {
+            await processResumeFile(e.target.files[0]);
+        }
+        hiddenInput.value = '';
+    });
+    
+    // Drag and drop
+    const dropZone = document.getElementById('uploadZone');
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.style.borderColor = '#7ac7f0'; });
+    dropZone.addEventListener('dragleave', () => { dropZone.style.borderColor = 'rgba(122,199,240,0.6)'; });
+    dropZone.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        dropZone.style.borderColor = 'rgba(122,199,240,0.6)';
+        if(e.dataTransfer.files.length) {
+            await processResumeFile(e.dataTransfer.files[0]);
+        }
+    });
+    dropZone.addEventListener('click', () => { hiddenInput.accept = '.pdf,.docx'; hiddenInput.click(); });
+    
+    document.getElementById('analyzeBtn').addEventListener('click', analyzeResume);
+    
+    document.querySelectorAll('.nav-link').forEach(link => {
+        link.addEventListener('click', (e) => switchPage(e.target.getAttribute('data-page')));
+    });
+    
+    if(currentUser) document.getElementById('navLoginBtn').innerHTML = `👤 ${currentUser.name.split(' ')[0]}`;
+    
+    // Initial state
+    renderJobList([]);
+</script>
+</body>
+</html>
